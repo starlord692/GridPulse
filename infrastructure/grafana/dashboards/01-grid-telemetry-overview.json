@@ -1,0 +1,30 @@
+{
+  "title": "1. Grid Telemetry Overview",
+  "uid": "gridpulse-telemetry-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Telemetry Ingestion Rate (events/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(rate(telemetry_events_received_total[1m])) by (service)", "legendFormat": "{{service}}" }]
+    },
+    {
+      "id": 2,
+      "title": "Processed Telemetry by Severity (events/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum(rate(telemetry_events_processed_total[1m])) by (severity)", "legendFormat": "{{severity}}" }]
+    },
+    {
+      "id": 3,
+      "title": "Simulator Emission Rate by Scenario",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "targets": [{ "expr": "sum(rate(simulator_events_emitted_total[1m])) by (scenario)", "legendFormat": "{{scenario}}" }]
+    }
+  ]
+}

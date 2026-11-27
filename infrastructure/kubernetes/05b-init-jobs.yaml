@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gridpulse-kafka-init
+  namespace: gridpulse
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-init
+          image: apache/kafka:3.9.0
+          env:
+            - name: BOOTSTRAP
+              value: "kafka.gridpulse.svc.cluster.local:9092"
+          command:
+            - /bin/bash
+            - -ec
+            - |
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${BOOTSTRAP}" --list >/dev/null 2>&1; do
+                sleep 2
+              done
+              for spec in "grid.telemetry.raw:5:604800000" "grid.telemetry.validated:5:604800000" "grid.telemetry.processed:5:604800000" "grid.alerts:3:1209600000" "grid.telemetry.dlq:3:2592000000"; do
+                IFS=":" read -r topic parts ret <<< "${spec}"
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server "${BOOTSTRAP}" --create --if-not-exists --topic "${topic}" --partitions "${parts}" --replication-factor 1 --config "retention.ms=${ret}"
+              done
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gridpulse-db-migrate
+  namespace: gridpulse
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-migrate
+          image: gridpulse/api-gateway:1.0.0
+          imagePullPolicy: IfNotPresent
+          workingDir: /app/shared
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef:
+                name: gridpulse-config
+            - secretRef:
+                name: gridpulse-secrets

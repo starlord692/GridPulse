@@ -1,0 +1,20 @@
+FROM maven:3.9.9-eclipse-temurin-21 AS builder
+
+WORKDIR /build
+COPY backend/grid-connector-service/pom.xml ./pom.xml
+RUN mvn -B -q dependency:go-offline
+COPY backend/grid-connector-service/src ./src
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:21.0.5_11-jre-alpine
+
+WORKDIR /app
+RUN addgroup -g 1001 -S gridpulse && adduser -u 1001 -S gridpulse -G gridpulse
+COPY --from=builder /build/target/grid-connector-service-1.0.0.jar /app/app.jar
+USER 1001
+
+EXPOSE 8004
+HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8004/health || exit 1
+
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

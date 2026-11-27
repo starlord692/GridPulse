@@ -1,0 +1,5 @@
+[project]
+name = "gridpulse-shared"
+version = "1.0.0"
+description = "Shared schemas, database models, Kafka, reliability, security, and observability utilities for GridPulse"
+requires-python = ">=3.12"

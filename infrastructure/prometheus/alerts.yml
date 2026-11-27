@@ -1,0 +1,27 @@
+groups:
+  - name: gridpulse_pipeline_rules
+    rules:
+      - alert: GridPulseHighDLQRate
+        expr: rate(dlq_events_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead-letter queue rate elevated on {{ $labels.service }}"
+          description: "Events are failing schema or persistence validation and routing to grid.telemetry.dlq."
+
+      - alert: GridPulseDatabaseDown
+        expr: database_connection_status == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL connection down on {{ $labels.service }}"
+
+      - alert: GridPulseHighConsumerLag
+        expr: kafka_consumer_lag > 250
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka consumer lag elevated on {{ $labels.service }} ({{ $labels.topic }})"

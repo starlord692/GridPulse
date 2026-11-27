@@ -1,0 +1,46 @@
+namespace: gridpulse
+
+imagePullPolicy: IfNotPresent
+
+services:
+  api-gateway:
+    image: gridpulse/api-gateway:1.0.0
+    replicas: 2
+    port: 8000
+  telemetry-ingestion:
+    image: gridpulse/telemetry-ingestion:1.0.0
+    replicas: 2
+    port: 8001
+  telemetry-processor:
+    image: gridpulse/telemetry-processor:1.0.0
+    replicas: 2
+    port: 8002
+  alert-service:
+    image: gridpulse/alert-service:1.0.0
+    replicas: 1
+    port: 8003
+  grid-connector-service:
+    image: gridpulse/grid-connector-service:1.0.0
+    replicas: 1
+    port: 8004
+  simulator:
+    image: gridpulse/simulator:1.0.0
+    replicas: 1
+    port: 8005
+  frontend:
+    image: gridpulse/frontend:1.0.0
+    replicas: 2
+    port: 8080
+
+config:
+  environment: kubernetes
+  logLevel: INFO
+  logFormat: json
+  kafkaBootstrapServers: "kafka.gridpulse.svc.cluster.local:9092"
+  redisUrl: "redis://redis.gridpulse.svc.cluster.local:6379/0"
+  mqttBrokerHost: "mosquitto.gridpulse.svc.cluster.local"
+  mqttBrokerPort: "1883"
+  mqttBrokerUrl: "tcp://mosquitto.gridpulse.svc.cluster.local:1883"
+  simulatorTransportMode: "mqtt"
+  simulatorAutoStart: "true"
+  simulatorIntervalSeconds: "2.0"

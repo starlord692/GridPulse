@@ -1,0 +1,30 @@
+{
+  "title": "3. Backend Service Health",
+  "uid": "gridpulse-service-health",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Database Connection Status",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "database_connection_status", "legendFormat": "{{service}}" }]
+    },
+    {
+      "id": 2,
+      "title": "Redis Connection Status",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "redis_connection_status", "legendFormat": "{{service}}" }]
+    },
+    {
+      "id": 3,
+      "title": "Processing Duration p95 (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(telemetry_processing_duration_seconds_bucket[1m])) by (le, service))", "legendFormat": "{{service}} p95" }]
+    }
+  ]
+}

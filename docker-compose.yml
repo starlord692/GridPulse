@@ -1,0 +1,335 @@
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    container_name: gridpulse-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-gridpulse}
+      POSTGRES_USER: ${POSTGRES_USER:-gridpulse_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gridpulse_app} -d ${POSTGRES_DB:-gridpulse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gridpulse-net
+
+  redis:
+    image: redis:7.4.1-alpine
+    container_name: gridpulse-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - gridpulse-net
+
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: gridpulse-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X5swA"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+    networks:
+      - gridpulse-net
+
+  kafka-init:
+    image: apache/kafka:3.9.0
+    container_name: gridpulse-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    volumes:
+      - ./infrastructure/kafka/init-topics.sh:/init-topics.sh:ro
+    entrypoint: ["/bin/bash", "/init-topics.sh"]
+    networks:
+      - gridpulse-net
+
+  db-migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api-gateway
+    container_name: gridpulse-db-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+    working_dir: /app/shared
+    command: ["alembic", "upgrade", "head"]
+    networks:
+      - gridpulse-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.api-gateway
+    container_name: gridpulse-api-gateway
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: api-gateway
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-replace-with-minimum-32-char-random-secret-key}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      ALERT_SERVICE_URL: http://alert-service:8003
+      SIMULATOR_SERVICE_URL: http://simulator:8005
+      INGESTION_SERVICE_URL: http://telemetry-ingestion:8001
+      PROCESSOR_SERVICE_URL: http://telemetry-processor:8002
+      GRID_CONNECTOR_SERVICE_URL: http://grid-connector-service:8004
+      DEMO_ADMIN_USERNAME: ${DEMO_ADMIN_USERNAME:-admin@gridpulse.local}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-ChangeMeAdmin!2026}
+      DEMO_OPERATOR_USERNAME: ${DEMO_OPERATOR_USERNAME:-operator@gridpulse.local}
+      DEMO_OPERATOR_PASSWORD: ${DEMO_OPERATOR_PASSWORD:-ChangeMeOperator!2026}
+    ports:
+      - "${API_GATEWAY_HOST_PORT:-8000}:8000"
+    networks:
+      - gridpulse-net
+
+  telemetry-ingestion:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.telemetry-ingestion
+    container_name: gridpulse-telemetry-ingestion
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: telemetry-ingestion
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8001:8001"
+    networks:
+      - gridpulse-net
+
+  telemetry-processor:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.telemetry-processor
+    container_name: gridpulse-telemetry-processor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: telemetry-processor
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8002:8002"
+    networks:
+      - gridpulse-net
+
+  alert-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.alert-service
+    container_name: gridpulse-alert-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: alert-service
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-gridpulse_app}:${POSTGRES_PASSWORD:-change_me_local_dev_only}@postgres:5432/${POSTGRES_DB:-gridpulse}
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8003:8003"
+    networks:
+      - gridpulse-net
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    container_name: gridpulse-mosquitto
+    ports:
+      - "1883:1883"
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:-gridpulse_mqtt}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-change_me_mqtt_local}
+    volumes:
+      - ./infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        touch /tmp/mosquitto_passwd
+        mosquitto_passwd -b /tmp/mosquitto_passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        chown mosquitto:mosquitto /tmp/mosquitto_passwd
+        chmod 0700 /tmp/mosquitto_passwd
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -u $$MQTT_USERNAME -P $$MQTT_PASSWORD -t '$$SYS/broker/uptime' -C 1 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gridpulse-net
+
+  grid-connector-service:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.grid-connector
+    container_name: gridpulse-grid-connector
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      GRID_CONNECTOR_PORT: 8004
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC_RAW: grid.telemetry.raw
+      MQTT_BROKER_URL: tcp://mosquitto:1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-gridpulse_mqtt}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-change_me_mqtt_local}
+      MQTT_TOPIC_FILTER: gridpulse/substations/+/sensors/+/telemetry
+      MQTT_QOS: 1
+      MQTT_CLEAN_SESSION: "false"
+    ports:
+      - "8004:8004"
+    networks:
+      - gridpulse-net
+
+  simulator:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.simulator
+    container_name: gridpulse-simulator
+    depends_on:
+      redis:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      SERVICE_NAME: grid-sensor-simulator
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      MQTT_BROKER_HOST: mosquitto
+      MQTT_BROKER_PORT: 1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-gridpulse_mqtt}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-change_me_mqtt_local}
+      MQTT_QOS: 1
+      SIMULATOR_TRANSPORT_MODE: ${SIMULATOR_TRANSPORT_MODE:-mqtt}
+      SIMULATOR_AUTO_START: ${SIMULATOR_AUTO_START:-true}
+      SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-2.0}
+      SIMULATOR_RANDOM_SEED: ${SIMULATOR_RANDOM_SEED:-42}
+      SIMULATOR_DEFAULT_SCENARIO: ${SIMULATOR_DEFAULT_SCENARIO:-normal}
+    ports:
+      - "8005:8005"
+    networks:
+      - gridpulse-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_WS_BASE_URL: ${VITE_WS_BASE_URL:-ws://localhost:8000}
+    container_name: gridpulse-frontend
+    depends_on:
+      - api-gateway
+    ports:
+      - "5173:8080"
+    networks:
+      - gridpulse-net
+
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    container_name: gridpulse-prometheus
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - gridpulse-net
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: gridpulse-grafana
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_me_grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - gridpulse-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  mosquitto_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  gridpulse-net:
+    driver: bridge

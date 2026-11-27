@@ -1,0 +1,22 @@
+# GE Vernova Grid Software Intern — Skill Evidence Matrix
+
+Every technical capability below is classified strictly by actual observed evidence in GridPulse:
+- **VERIFIED PRACTICAL EXPERIENCE**: Implemented in source code AND executed against live infrastructure or automated tests in this environment.
+- **IMPLEMENTED BUT NOT LIVE-VERIFIED**: Implemented in code/config, not executed against a live runtime.
+- **DOCUMENTED KNOWLEDGE**: Architectural reasoning documented without implementation.
+- **NOT YET COMPLETED**: Not implemented.
+
+| Capability / Requirement | Status | Concrete Evidence & File References |
+| :--- | :--- | :--- |
+| **Java 21 & Spring Boot Microservice** | **VERIFIED PRACTICAL EXPERIENCE** | `backend/grid-connector-service/` (`pom.xml`, `MqttTelemetrySubscriber.java`, `TelemetryTransformService.java`, `KafkaTelemetryPublisher.java`, `ConnectorStatusController.java`); 6/6 JUnit 5 + Mockito + `@EmbeddedKafka` tests passed in Maven 3.9.9 / Java 21 container; live container running in Docker Compose and Minikube (`gridpulse-grid-connector`). |
+| **MQTT Broker & IoT Telemetry Ingestion** | **VERIFIED PRACTICAL EXPERIENCE** | Eclipse Mosquitto 2.0.20 with `mosquitto_passwd` auth, QoS 1, persistent sessions (`cleanSession=false`), topic `gridpulse/substations/{substation_id}/sensors/{sensor_id}/telemetry`, Paho MQTT v3 Java subscriber + Python `paho-mqtt` simulator publisher (`simulator/gridpulse_simulator/mqtt_client.py`), verified by `test_mqtt_to_java_connector_to_kafka_to_postgres_and_alerts`. |
+| **Apache Kafka (KRaft Mode)** | **VERIFIED PRACTICAL EXPERIENCE** | Apache Kafka 3.9.0 in KRaft mode (`docker-compose.yml`, `infrastructure/kubernetes/05-kafka.yaml`), 5 partitioned topics (`init-topics.sh`), `acks=all`, `enable_idempotence=true`, `key=substation_code`, manual offset commits (`gridpulse_shared/kafka_client.py`), verified live in Docker Compose and Minikube. |
+| **Transactional Outbox & Crash Recovery** | **VERIFIED PRACTICAL EXPERIENCE** | `outbox_events` table (`models.py`, `0002_outbox_events.py`), `OutboxPublisher` (`outbox.py`) with PostgreSQL `FOR UPDATE SKIP LOCKED` + lease recovery + bounded backoff; verified in `test_outbox_crash_recovery.py` and live PostgreSQL (`PUBLISHED` counts). |
+| **PostgreSQL & Alembic Migrations** | **VERIFIED PRACTICAL EXPERIENCE** | SQLAlchemy 2.x async ORM + Alembic `0001_initial_schema` & `0002_outbox_events`, idempotent deduplication (`uq_telemetry_events_event_id`, `uq_alerts_dedup_key`), verified on SQLite & live PostgreSQL 16.6 in Docker Compose and Minikube. |
+| **FastAPI Microservices & WebSockets** | **VERIFIED PRACTICAL EXPERIENCE** | `api-gateway`, `telemetry-ingestion`, `telemetry-processor`, `alert-service`, `simulator`; JWT + RBAC (`routes_auth.py`), WebSocket `/ws/telemetry` backed by Redis Pub/Sub (`ws_manager.py`), verified live. |
+| **React + TypeScript Ops Dashboard** | **VERIFIED PRACTICAL EXPERIENCE** | `frontend/` (React 18, TypeScript, Vite, Tailwind, Zustand, TanStack Query, Recharts); ESLint + `tsc -b && vite build` passed, served via non-root `nginx-unprivileged` container (`:5173`). |
+| **Kubernetes Live Deployment (Minikube)** | **VERIFIED PRACTICAL EXPERIENCE** | Deployed full stack to Minikube (`v1.39.0`, K8s `v1.37.0`) in namespace `gridpulse`: PVCs `Bound`, `db-migrate` & `kafka-init` Jobs `Completed`, all 10 Deployments/StatefulSet `Running`, scaling (`telemetry-ingestion` 2→3→2) & pod restart recovery verified, live SQL proof (`source_service='grid-connector-service'`). |
+| **Helm Packaging & Validation** | **VERIFIED PRACTICAL EXPERIENCE** | `infrastructure/helm/gridpulse/` validated with Helm `v4.3.2`: `helm lint` (0 errors, 0 warnings) and `helm template` passed after fixing RFC-1123 kebab-case names and adding `enableServiceLinks: false` + numeric `runAsNonRoot` compatibility. |
+| **Prometheus & Grafana Observability** | **VERIFIED PRACTICAL EXPERIENCE** | Micrometer `/actuator/metrics` (Java) + `prometheus_client` `/metrics` (Python), Prometheus `v3.0.1` active scrape targets (`up`), Grafana `v11.4.0` with 5 provisioned dashboards verified via HTTP API. |
+| **Reproducible Load Testing (Locust)** | **VERIFIED PRACTICAL EXPERIENCE** | `scripts/locustfile.py` executed against live API Gateway (`20 users`, `15s`, `0.00%` failures, `10.71 req/s` with `PURE_PYTHON=1`). |
+| **GitHub Actions CI/CD Workflows** | **IMPLEMENTED BUT NOT LIVE-VERIFIED** | `.github/workflows/{ci.yml,integration.yml,security.yml}` authored; not triggered on remote GitHub runners locally. |

@@ -1,0 +1,23 @@
+{
+  "title": "4. API Performance",
+  "uid": "gridpulse-api-performance",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Request Rate by Status Code",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(rate(api_requests_total[1m])) by (status_code)", "legendFormat": "HTTP {{status_code}}" }]
+    },
+    {
+      "id": 2,
+      "title": "API Latency p95 (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(api_request_duration_seconds_bucket[1m])) by (le, path))", "legendFormat": "{{path}}" }]
+    }
+  ]
+}

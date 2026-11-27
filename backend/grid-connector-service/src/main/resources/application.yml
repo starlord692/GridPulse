@@ -1,0 +1,39 @@
+server:
+  port: ${GRID_CONNECTOR_PORT:8004}
+  shutdown: graceful
+
+spring:
+  application:
+    name: grid-connector-service
+  lifecycle:
+    timeout-per-shutdown-phase: 15s
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+      path-mapping:
+        prometheus: metrics
+      base-path: /actuator
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+
+gridpulse:
+  connector:
+    mqtt-broker-url: ${MQTT_BROKER_URL:tcp://localhost:1883}
+    mqtt-client-id: ${MQTT_CLIENT_ID:gridpulse-java-connector-01}
+    mqtt-username: ${MQTT_USERNAME:gridpulse_mqtt}
+    mqtt-password: ${MQTT_PASSWORD:change_me_mqtt_local}
+    mqtt-topic-filter: ${MQTT_TOPIC_FILTER:gridpulse/substations/+/sensors/+/telemetry}
+    mqtt-qos: ${MQTT_QOS:1}
+    mqtt-clean-session: ${MQTT_CLEAN_SESSION:false}
+    mqtt-enabled: ${MQTT_ENABLED:true}
+    kafka-topic-raw: ${KAFKA_TOPIC_RAW:grid.telemetry.raw}
+    kafka-max-retries: ${KAFKA_MAX_RETRIES:3}
+    kafka-retry-base-delay-ms: ${KAFKA_RETRY_BASE_DELAY_MS:200}

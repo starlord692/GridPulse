@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gridpulse
+resources:
+  - 00-namespace.yaml
+  - 01-configmap.yaml
+  - 02-secrets-template.yaml
+  - 03-postgres.yaml
+  - 04-redis.yaml
+  - 05-kafka.yaml
+  - 05b-init-jobs.yaml
+  - 05c-mosquitto-and-connector.yaml
+  - 06-services-apps.yaml
+  - 07-hpa-ingress.yaml

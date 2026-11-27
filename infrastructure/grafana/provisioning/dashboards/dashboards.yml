@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: GridPulse Dashboards
+    orgId: 1
+    folder: GridPulse
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gridpulse-config
+  namespace: gridpulse
+data:
+  ENVIRONMENT: "kubernetes"
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka.gridpulse.svc.cluster.local:9092"
+  KAFKA_TOPIC_RAW: "grid.telemetry.raw"
+  KAFKA_TOPIC_VALIDATED: "grid.telemetry.validated"
+  KAFKA_TOPIC_PROCESSED: "grid.telemetry.processed"
+  KAFKA_TOPIC_ALERTS: "grid.alerts"
+  KAFKA_TOPIC_DLQ: "grid.telemetry.dlq"
+  REDIS_URL: "redis://redis.gridpulse.svc.cluster.local:6379/0"
+  ALERT_SERVICE_URL: "http://alert-service.gridpulse.svc.cluster.local:8003"
+  SIMULATOR_SERVICE_URL: "http://simulator.gridpulse.svc.cluster.local:8005"
+  INGESTION_SERVICE_URL: "http://telemetry-ingestion.gridpulse.svc.cluster.local:8001"
+  PROCESSOR_SERVICE_URL: "http://telemetry-processor.gridpulse.svc.cluster.local:8002"
+  GRID_CONNECTOR_SERVICE_URL: "http://grid-connector-service.gridpulse.svc.cluster.local:8004"
+  MQTT_BROKER_HOST: "mosquitto.gridpulse.svc.cluster.local"
+  MQTT_BROKER_PORT: "1883"
+  MQTT_BROKER_URL: "tcp://mosquitto.gridpulse.svc.cluster.local:1883"
+  MQTT_QOS: "1"
+  SIMULATOR_TRANSPORT_MODE: "mqtt"
+  SIMULATOR_AUTO_START: "true"
+  SIMULATOR_INTERVAL_SECONDS: "2.0"

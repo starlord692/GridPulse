@@ -1,0 +1,71 @@
+[project]
+name = "gridpulse"
+version = "1.0.0"
+description = "Cloud-Native Real-Time Grid Telemetry and Monitoring Platform (Simulation)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["backend", "simulator", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "S",
+    "ASYNC",
+    "RUF",
+]
+ignore = [
+    "S101", # Allow assert in tests and explicit invariants
+    "B008", # Allow FastAPI Depends() in default arguments
+    "S311", # Deterministic seeded PRNG used for simulation and retry jitter (non-crypto)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S105", "S106", "S108"]
+"backend/shared/gridpulse_shared/config.py" = ["S105"]
+"scripts/**/*.py" = ["S105", "S106"]
+"backend/api-gateway/app/main.py" = ["S104"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+mypy_path = "backend/shared:backend/api-gateway:backend/telemetry-ingestion:backend/telemetry-processor:backend/alert-service:simulator"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = [
+    "backend/shared",
+    "backend/api-gateway",
+    "backend/telemetry-ingestion",
+    "backend/telemetry-processor",
+    "backend/alert-service",
+    "simulator",
+]
+markers = [
+    "unit: Fast isolated unit tests without external services",
+    "contract: Schema and API contract tests",
+    "integration: Integration tests requiring PostgreSQL, Redis, or Kafka",
+    "failure: Distributed system failure and recovery tests",
+    "e2e: Full pipeline end-to-end tests",
+]

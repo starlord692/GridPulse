@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  namespace: {{ .Values.namespace }}
+data:
+  ENVIRONMENT: {{ .Values.config.environment | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  LOG_FORMAT: {{ .Values.config.logFormat | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.config.kafkaBootstrapServers | quote }}
+  REDIS_URL: {{ .Values.config.redisUrl | quote }}
+  MQTT_BROKER_HOST: {{ .Values.config.mqttBrokerHost | quote }}
+  MQTT_BROKER_PORT: {{ .Values.config.mqttBrokerPort | quote }}
+  MQTT_BROKER_URL: {{ .Values.config.mqttBrokerUrl | quote }}
+  SIMULATOR_TRANSPORT_MODE: {{ .Values.config.simulatorTransportMode | quote }}
+  SIMULATOR_AUTO_START: {{ .Values.config.simulatorAutoStart | quote }}
+  SIMULATOR_INTERVAL_SECONDS: {{ .Values.config.simulatorIntervalSeconds | quote }}

@@ -1,0 +1,37 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: "api-gateway"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api-gateway:8000"]
+
+  - job_name: "telemetry-ingestion"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["telemetry-ingestion:8001"]
+
+  - job_name: "telemetry-processor"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["telemetry-processor:8002"]
+
+  - job_name: "alert-service"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["alert-service:8003"]
+
+  - job_name: "simulator"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["simulator:8005"]
+
+  - job_name: "grid-connector-service"
+    metrics_path: /actuator/metrics
+    static_configs:
+      - targets: ["grid-connector-service:8004"]
